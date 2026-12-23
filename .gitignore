@@ -2,3 +2,4 @@ node_modules/
 desktop/dist/
 .DS_Store
 *.log
+scripts/filmcraft-fonts/
