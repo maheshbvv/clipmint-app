@@ -6,22 +6,6 @@ const fine = matchMedia('(pointer: fine)').matches;
 // staggered hero words
 document.querySelectorAll('#heroH .w').forEach((w, i) => w.style.animationDelay = (0.06 * i + 0.05) + 's');
 
-// cursor: a dot plus a lagging ring that swells over anything clickable
-if (fine && !reduce) {
-  const dot = document.createElement('div'), ring = document.createElement('div');
-  dot.className = 'cur-dot'; ring.className = 'cur-ring';
-  document.body.append(dot, ring);
-  let mx = -100, my = -100, rx = -100, ry = -100;
-  addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`; }, { passive: true });
-  const tick = () => { rx += (mx - rx) * 0.18; ry += (my - ry) * 0.18; ring.style.transform = `translate(${rx}px,${ry}px) translate(-50%,-50%)`; requestAnimationFrame(tick); };
-  tick();
-  const hot = 'button,a,select,[role=button],.thumb,.tpls button,input[type=range],input[type=checkbox],input[type=color],.lines small,.fxrow small';
-  addEventListener('pointerover', (e) => ring.classList.toggle('on', !!e.target.closest?.(hot)));
-  addEventListener('pointerdown', () => ring.classList.add('press'));
-  addEventListener('pointerup', () => ring.classList.remove('press'));
-  document.addEventListener('pointerleave', () => { mx = my = -100; });
-}
-
 // magnetic primary buttons
 if (fine && !reduce) {
   addEventListener('pointermove', (e) => {

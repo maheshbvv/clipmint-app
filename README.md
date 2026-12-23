@@ -84,10 +84,24 @@ Transcription, face tracking, editing and rendering all run on your device. Your
 # web app: any static server
 cd web && python3 -m http.server 8080
 
+# web app with Postgres saving (creates the tables on start)
+cd server && npm install && npm run db:setup && npm start   # http://127.0.0.1:8787
+
 # desktop app
 cd desktop && npm install && npm start      # run
 npx electron-builder --publish never        # build for your OS
 ```
+
+## Save clips to Postgres (optional)
+
+`server/` is a small API server that serves the web app and saves data to Postgres:
+
+- **sources** — each video job (file name, duration, language, AI provider and model, full transcript)
+- **clips** — every clip: title, hook, times, score, caption, hashtags, keywords, emojis, per-word caption edits, AI review, coach review, translation, research, timeline edits, overlays and style
+- **ai_outputs** — a log of every AI result (clip pick, coach, translation, research) with provider and model
+- **exports** — every finished export (file name, format, aspect, size)
+
+Start it with `cd server && npm start` (port `8787`). It uses `DATABASE_URL`, or local defaults (database `clipmint`). Create the database once with `createdb clipmint`. The desktop app forwards `/api` calls to `http://127.0.0.1:8787` (change it with `CLIPMINT_API_URL`). On other hosts, set `CLIPMINT_API` or the `clipmint-api` localStorage key to the server URL. If the API is not reachable, the app keeps working offline and skips saving.
 
 Pushing a tag like `v1.0.1` builds the Windows, macOS and Linux apps on GitHub Actions and attaches them to a release. Pushing to `main` redeploys the web app to GitHub Pages.
 

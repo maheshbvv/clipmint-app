@@ -61,13 +61,7 @@ label{font-size:13px;font-weight:500;color:var(--soft);display:grid;gap:6px}
 .spot::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(420px circle at var(--mx) var(--my),color-mix(in srgb,var(--mint) 9%,transparent),transparent 45%);z-index:1}
 .spot::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;padding:1px;background:radial-gradient(260px circle at var(--mx) var(--my),var(--mint),transparent 55%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:2}
 .spot:hover::before,.spot:hover::after{opacity:1}
-.cur-dot,.cur-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:300;border-radius:50%;transform:translate(-50%,-50%)}
-.cur-dot{width:6px;height:6px;background:var(--ink)}
-.cur-ring{width:34px;height:34px;border:1px solid color-mix(in srgb,var(--ink) 45%,transparent);transition:width .35s var(--ease),height .35s var(--ease),background .35s,border-color .35s}
-.cur-ring.on{width:58px;height:58px;background:color-mix(in srgb,var(--mint) 14%,transparent);border-color:var(--mint)}
-.cur-ring.press{width:26px;height:26px}
-@media (pointer:coarse){.cur-dot,.cur-ring{display:none}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.cur-dot,.cur-ring{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -96,6 +90,7 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
   <div class="logo"><i></i>clipmint</div>
   <nav class="mainnav" id="mainNav" aria-label="Sections">
     <button data-go="create" class="on">Create</button>
+    <button data-go="history">History</button>
     <button data-go="clips">Clips</button>
     <button data-go="transcript">Transcript</button>
     <button data-go="editor">Editor</button>
@@ -137,6 +132,14 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
 .drop button.go{flex:1;min-height:52px;font-size:16px}
 .linkbtn{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:0 4px;min-height:32px;font-size:13px}
 .linkbtn:hover{text-decoration-color:var(--mint)}
+.capbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:10px 8px 6px;border-top:1px solid var(--line);margin-top:2px}
+.cpstage{width:170px;height:260px;border-radius:14px;background:var(--stage);display:grid;place-items:center;overflow:hidden}
+.cpstage canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:10px}
+.cpinfo{display:grid;gap:8px;align-content:center}
+.cpinfo b{font:500 16px "Inter Tight",sans-serif;letter-spacing:-.02em}
+.cpinfo small{color:var(--soft);font-size:13px;line-height:1.45}
+.capbox .chk{min-height:32px}
+@media(max-width:480px){.capbox{grid-template-columns:1fr;justify-items:center;text-align:center}}
 @media(max-width:900px){#home .wrap{grid-template-columns:1fr;padding-block:36px;gap:32px}.opts{grid-template-columns:1fr 1fr}}
 </style>
 <section id="home"><div class="wrap">
@@ -168,6 +171,14 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
       <label>Transcription<select id="asrQ"><option value="fast">Fast</option><option value="accurate" selected>Accurate</option><option value="best">Best (slow)</option></select></label>
       <label>Genre<select id="genre"><option value="auto">Auto</option><option>Podcast</option><option>Interview</option><option>Talking head</option><option>Educational</option><option>Sales / webinar</option><option>Vlog</option><option>Comedy</option><option>Gaming</option></select></label>
       <label class="wide">Find specific moments (optional)<input id="prompt" placeholder="e.g. every time he talks about pricing"></label>
+    </div>
+    <div class="capbox">
+      <div class="cpstage"><canvas id="capPrev" width="360" height="640" aria-label="Caption style preview"></canvas></div>
+      <div class="cpinfo">
+        <b>Caption preview</b>
+        <small>Pick a style above to see how captions will look before clips are made.</small>
+        <label class="chk"><input type="checkbox" id="capsOn" checked>Add captions</label>
+      </div>
     </div>
     <div class="row"><button class="go mag arrow" id="goBtn" type="submit" disabled><span>Get clips</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
     <div class="row"><small>Have captions already?</small><button type="button" class="linkbtn" id="srtBtn">Import .srt or .vtt</button><small id="srtName"></small></div>
@@ -227,7 +238,7 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
 #results{padding-block:48px 80px}
 .rhead{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
 .rhead h2{font-size:clamp(30px,4vw,46px);font-weight:300;letter-spacing:-.04em}
-.rhead p{margin:8px 0 0;color:var(--soft)}
+.rhead p{margin:8px 0 0;color:var(--ink)}
 .rhead .sort{margin-left:auto}
 .rhead select{width:auto;border-radius:999px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
@@ -239,16 +250,16 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
 .thumb .play{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity .35s;background:linear-gradient(transparent 50%,#0007)}
 .thumb .play span{width:54px;height:54px;border-radius:50%;background:#fffffff0;display:grid;place-items:center;transform:scale(.8);transition:transform .45s var(--ease)}
 .clip:hover .play{opacity:1}.clip:hover .play span{transform:none}
-.score{position:absolute;bottom:12px;left:12px;width:50px;height:50px;display:grid;place-items:center;z-index:2}
+.score{position:absolute;bottom:12px;left:12px;width:58px;height:58px;display:grid;place-items:center;z-index:2;filter:drop-shadow(0 2px 6px #0007)}
 .score svg{position:absolute;inset:0;transform:rotate(-90deg)}
-.score b{font:600 15px "Inter Tight",sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.score b{font:700 18px "Inter Tight",sans-serif;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0008}
 .dur{position:absolute;bottom:12px;right:12px;background:#0e100fcc;backdrop-filter:blur(6px);color:#fff;font-size:12.5px;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums;z-index:2}
 .clip .meta{padding:16px 18px 18px;display:grid;gap:11px;flex:1;position:relative;z-index:3}
 .clip h3{font-size:17.5px;line-height:1.25;letter-spacing:-.02em}
 .trk{font-size:12.5px;color:var(--soft);margin-top:-5px}
 .subs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.subs div{font-size:11.5px;color:var(--soft)}.subs b{display:block;font:500 15px "Inter Tight",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
-.subs i{display:block;height:2px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}.subs i u{display:block;height:100%;background:var(--ink);transform-origin:left;animation:grow 1.2s var(--ease) both .3s}
+.subs div{font-size:12px;font-weight:500;color:var(--ink)}.subs b{display:block;font:600 16px "Inter Tight",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.subs i{display:block;height:3px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}.subs i u{display:block;height:100%;background:var(--ink);transform-origin:left;animation:grow 1.2s var(--ease) both .3s}
 @keyframes grow{from{transform:scaleX(0)}}
 .why{font-size:13.5px;color:var(--soft);margin:0;line-height:1.5}
 .clip .acts{display:flex;gap:8px;margin-top:auto}.clip .acts button{flex:1;min-height:40px;font-size:14px}
@@ -273,6 +284,40 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
 </div></section>
 
 <style>
+#history{padding-block:48px 80px}
+.hhead{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.hhead h2{font-size:clamp(30px,4vw,46px);font-weight:300;letter-spacing:-.04em}
+.hhead .r{margin-left:auto}
+.hbody{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:24px;align-items:start}
+.hsrc{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.hsrc button{display:grid;gap:3px;justify-items:start;text-align:left;border:1px solid transparent;border-radius:10px;min-height:0;padding:10px 12px;background:none;font-weight:500;font-size:14px;white-space:normal;word-break:break-word;line-height:1.3}
+.hsrc button.on{background:var(--bg);border-color:var(--line)}
+.hsrc button small{color:var(--soft);font-size:12px;font-weight:400}
+.hlist{display:grid;gap:14px}
+.hcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:grid;gap:10px}
+.hcard .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hcard h3{font-size:17px;letter-spacing:-.02em;flex:1;min-width:140px}
+.hscore{font:600 13px Inter,sans-serif;border-radius:999px;padding:3px 10px;background:color-mix(in srgb,var(--mint) 16%,transparent);font-variant-numeric:tabular-nums}
+.htime{font-size:12.5px;color:var(--soft);font-variant-numeric:tabular-nums}
+.hcard .cap{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-wrap}
+.hcard .tags{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;color:var(--soft)}
+.hcard .tags span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.hcard details{border-top:1px solid var(--line);padding-top:8px}
+.hcard summary{font-size:13px;color:var(--soft);cursor:pointer}
+.hcard details .post{margin-top:8px;max-height:260px;overflow:auto}
+.hcard .acts{display:flex;gap:8px;flex-wrap:wrap}
+.hcard .acts button{min-height:36px;font-size:13px;padding:0 14px}
+@media(max-width:800px){.hbody{grid-template-columns:1fr}}
+</style>
+<section id="history" hidden><div class="wrap">
+  <div class="hhead">
+    <div><h2>Saved clips</h2><p id="hSub" class="note">Loading…</p></div>
+    <div class="r"><button id="hReload">Refresh</button></div>
+  </div>
+  <div class="hbody"><div class="hsrc" id="hSources"></div><div class="hlist" id="hClips"></div></div>
+</div></section>
+
+<style>
 #editor{position:fixed;inset:var(--hh,61px) 0 0 0;background:var(--bg);z-index:50;display:grid;grid-template-rows:auto minmax(0,1fr);animation:fadein .35s var(--ease)}
 @keyframes fadein{from{opacity:0}}
 .ebar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -281,6 +326,7 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
 .stage2{background:var(--stage);display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;padding:20px;gap:14px;background-image:radial-gradient(#ffffff0d 1px,transparent 1px);background-size:22px 22px}
 .canvasbox{position:relative;min-height:0}
 #pv{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:16px;background:#000;box-shadow:0 0 0 1px #ffffff14,0 30px 80px -20px #000;touch-action:none}
+#pv.canmove{cursor:grab}#pv.canmove:active{cursor:grabbing}
 .ctrl{display:flex;gap:12px;align-items:center;color:#cfd6d1;max-width:720px;width:100%;margin:0 auto}
 .ctrl button{background:#ffffff12;border-color:#ffffff1f;color:#fff;width:44px;padding:0}
 .ctrl button:hover{background:#ffffff22}
@@ -341,6 +387,7 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
     <button id="eBack">← Clips</button>
     <h3 id="eTitle"></h3>
     <button id="keysOpen" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button><button id="eCover">Cover image</button><button id="eSrt">Captions file</button>
+    <button id="eFilm" title="Render this clip and open it in FilmCraft as a new project">To FilmCraft</button>
     <button class="go mag arrow" id="eExport"><span>Export</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v9M4 7l4 4 4-4M3 14h10"/></svg></button>
   </div>
   <div class="ebody">
@@ -372,6 +419,13 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
       <div class="tabs" role="tablist"><button class="on" data-tab="cap">Captions</button><button data-tab="elem">Elements</button><button data-tab="look">Look</button><button data-tab="fx">Effects</button><button data-tab="frame">Frame</button><button data-tab="brand">Brand</button><button data-tab="trim">Trim</button><button data-tab="post">Score &amp; AI</button><span class="ind"></span></div>
       <div data-pane="cap" class="pane">
         <div style="display:grid;gap:14px">
+          <label class="chk"><input type="checkbox" id="eCaps" checked>Show captions on the video</label>
+          <div class="capfix">
+            <p class="sec">Use your own captions</p>
+            <p class="note">Upload an .srt or .vtt file to replace the generated captions on this clip. Times start at 0:00 of the clip, or at 0:00 of the source video.</p>
+            <div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="linkbtn" id="eSrtBtn">Upload .srt or .vtt</button><button type="button" class="linkbtn" id="eSrtClear" hidden>Use generated captions</button><small id="eSrtName"></small></div>
+            <input type="file" id="eSrtFile" accept=".srt,.vtt,text/vtt" hidden>
+          </div>
           <div class="capfix">
             <p class="sec">Fix caption words</p>
             <p class="note">Speech recognition gets names and slang wrong sometimes. Type the right words below, or double-click a caption on the video. Enter moves to the next line.</p>
@@ -449,6 +503,7 @@ header nav.mainnav{margin-left:28px;gap:2px;position:relative;overflow-x:auto;sc
           <label>Speaker tracking<select id="eTrack"><option value="face">AI face tracking</option><option value="manual">Manual — drag the frame</option><option value="center">Center</option></select></label>
           <p class="note" id="eTrackNote"></p>
           <label>Base zoom<input type="range" id="eZoom" min="100" max="180" value="100"></label>
+          <div class="g2"><button id="eFrameMove" type="button">Drag to reposition</button><button id="eFrameReset" type="button">Reset framing</button></div>
         </div>
       </div>
       <div data-pane="brand" class="pane" hidden>
@@ -700,6 +755,7 @@ kbd{font:600 12px Inter,sans-serif;min-width:26px;height:26px;padding:0 7px;disp
 <script src="vendor/mp4box.min.js"></script>
 <script src="longaudio.js"></script>
 <script src="face/face_detection.js"></script>
+<script src="db.js"></script>
 <script src="app.js"></script>
 <script src="ui.js"></script>
 <script src="pwa.js"></script>

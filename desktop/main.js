@@ -1,6 +1,8 @@
 // Clipmint desktop: serves the web app from a private local server and opens it in its own window.
 const { app, BrowserWindow, shell, net, ipcMain } = require('electron');
 const links = require('./linkfetch');
+const { execFile } = require('child_process');
+const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -13,10 +15,22 @@ const ROOT = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.joi
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.css': 'text/css' };
 
+const API_URL = process.env.CLIPMINT_API_URL || 'http://127.0.0.1:8787';
+function proxyApi(req, res) {
+  const u = new URL(API_URL);
+  const up = http.request({ hostname: u.hostname, port: u.port || 80, path: req.url, method: req.method, headers: { ...req.headers, host: u.host } }, (r) => {
+    res.writeHead(r.statusCode || 502, { ...r.headers, 'access-control-allow-origin': '*' });
+    r.pipe(res);
+  });
+  up.on('error', () => { res.writeHead(503, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ error: 'Database API is not running' })); });
+  req.pipe(up);
+}
+
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p.startsWith('/api/')) return proxyApi(req, res);
       if (p.endsWith('/')) p += 'index.html';
       const file = path.normalize(path.join(ROOT, p));
       if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
@@ -70,6 +84,84 @@ async function checkForUpdate(win) {
     if (process.env.CLIPMINT_UPDATE_PROBE) { console.log('UPDATE BANNER:', await win.webContents.executeJavaScript(`document.getElementById('cmUpdate').innerText + ' | ' + document.querySelector('#cmUpdate a').href`)); app.exit(0); }
   } catch (e) { if (process.env.CLIPMINT_UPDATE_PROBE) console.log('UPDATE CHECK FAILED:', e.message); }
 }
+/* ---------- FilmCraft export: write the clip + a new .fcproj, then open it in FilmCraft ---------- */
+const fcSessions = new Map();
+function filmcraftPaths(name) {
+  const base = String(name || 'clip').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'clip';
+  const dir = path.join(app.getPath('videos'), 'Clipmint');
+  fs.mkdirSync(dir, { recursive: true });
+  return { dir, base };
+}
+ipcMain.handle('clipmint:filmcraft-begin', (_e, payload = {}) => {
+  try {
+    const ext = payload.ext === 'webm' ? 'webm' : 'mp4';
+    const { dir, base } = filmcraftPaths(payload.name);
+    let n = 1, mediaPath, projectPath;
+    do {
+      const suffix = n === 1 ? '' : '-' + n;
+      mediaPath = path.join(dir, base + suffix + '.' + ext);
+      projectPath = path.join(dir, base + suffix + '.fcproj');
+      n++;
+    } while (fs.existsSync(mediaPath) || fs.existsSync(projectPath));
+    const fd = fs.openSync(mediaPath, 'w');
+    const id = crypto.randomUUID();
+    fcSessions.set(id, { fd, mediaPath, projectPath, ext, project: payload.project || null });
+    return { ok: true, id, mediaPath, projectPath };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+ipcMain.handle('clipmint:filmcraft-chunk', (_e, id, b64) => {
+  const s = fcSessions.get(id);
+  if (!s) return { ok: false, error: 'FilmCraft export session not found' };
+  try { fs.writeSync(s.fd, Buffer.from(String(b64 || ''), 'base64')); return { ok: true }; }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+ipcMain.handle('clipmint:filmcraft-finish', async (_e, id) => {
+  const s = fcSessions.get(id);
+  if (!s) return { ok: false, error: 'FilmCraft export session not found' };
+  fcSessions.delete(id);
+  try {
+    fs.closeSync(s.fd);
+    const project = JSON.parse(JSON.stringify(s.project || {}));
+    const pr = project.project || {};
+    const mediaFile = path.basename(s.mediaPath);
+    const mediaIds = [];
+    for (const [iid, it] of Object.entries(pr.items || {})) {
+      const med = it && it.kind && it.kind.Media;
+      if (!med) continue;
+      mediaIds.push(Number(iid));
+      it.name = mediaFile;
+      if (med.media && med.media.File) med.media.File.path = mediaFile;
+      if (med.info) med.info.name = mediaFile;
+    }
+    for (const it of Object.values(pr.items || {})) {
+      const seq = it && it.kind && it.kind.Sequence;
+      if (!seq) continue;
+      for (const tr of [...(seq.video_tracks || []), ...(seq.audio_tracks || [])]) {
+        for (const clip of tr.items || []) if (mediaIds.includes(Number(clip.item))) clip.name = mediaFile;
+      }
+    }
+    pr.saved_media_paths = {};
+    for (const iid of mediaIds) pr.saved_media_paths[String(iid)] = { media: s.mediaPath };
+    fs.writeFileSync(s.projectPath, JSON.stringify(project));
+    let opened = false, note = '';
+    if (process.platform === 'darwin') {
+      await new Promise((res) => execFile('open', ['-a', 'FilmCraft', s.projectPath], (err) => {
+        if (err) note = String(err.message || err); else opened = true;
+        res();
+      }));
+    }
+    if (!opened) {
+      try {
+        const r = await shell.openPath(s.projectPath);
+        if (!r) opened = true; else note = note || r;
+      } catch (e) { note = note || String((e && e.message) || e); }
+    }
+    return { ok: true, projectPath: s.projectPath, mediaPath: s.mediaPath, opened, note };
+  } catch (e) {
+    try { fs.closeSync(s.fd); } catch {}
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+});
 
 async function createWindow() {
   const port = await serve();
